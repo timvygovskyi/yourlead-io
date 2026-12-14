@@ -10,8 +10,15 @@ declare global {
 }
 
 // Fires only with consent and only if the scripts are loaded. Never pass personal data here.
-export function trackLead(services: string[]) {
+// contentName (optional) is a package name, e.g. "Lead Engine", never anything about the person.
+export function trackLead(services: string[], contentName?: string) {
   if (getConsent() !== 'accepted') return;
+
+  if (contentName) {
+    window.gtag?.('event', 'generate_lead', { services: services.join(', '), content_name: contentName });
+    window.fbq?.('track', 'Lead', { content_name: contentName });
+    return;
+  }
 
   window.gtag?.('event', 'generate_lead', { services: services.join(', ') });
   window.fbq?.('track', 'Lead');

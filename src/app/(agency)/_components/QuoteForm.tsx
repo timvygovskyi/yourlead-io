@@ -4,6 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { PRESELECT_EVENT, QUOTE_SERVICES, type QuoteServiceSlug } from '@/data/quoteServices';
 import { trackLead } from '@/lib/tracking';
+import {
+  PACKAGE_PRESELECT_EVENT,
+  VIDEO_PACKAGES,
+  VIDEO_SHOOT_WINDOWS,
+  VIDEO_TRADES,
+  type VideoPackageSlug,
+} from '@/data/videoQuote';
 
 type Fields = {
   name: string;
@@ -14,6 +21,20 @@ type Fields = {
 };
 
 type RequiredField = Exclude<keyof Fields, 'comment'>;
+
+// Extra fields shown only with variant="video" (the /video page).
+type VideoFields = {
+  trade: string;
+  city: string;
+  website: string;
+  package: string;
+  shoot_window: string;
+};
+
+type VideoRequiredField = 'trade' | 'city' | 'package';
+type ErrorKey = RequiredField | VideoRequiredField;
+
+const EMPTY_VIDEO: VideoFields = { trade: '', city: '', website: '', package: '', shoot_window: '' };
 
 type Status = 'idle' | 'sending' | 'success' | 'error';
 
@@ -31,16 +52,58 @@ function validate(f: Fields): Partial<Record<RequiredField, string>> {
   return errors;
 }
 
+function validateVideo(v: VideoFields): Partial<Record<VideoRequiredField, string>> {
+  const errors: Partial<Record<VideoRequiredField, string>> = {};
+  if (!v.trade) errors.trade = 'Please choose your trade.';
+  if (!v.city.trim()) errors.city = 'Please enter your city.';
+  if (!v.package) errors.package = 'Please choose a package.';
+  return errors;
+}
+
 const isServiceSlug = (value: string | null): value is QuoteServiceSlug =>
   QUOTE_SERVICES.some((s) => s.slug === value);
 
-export default function QuoteForm() {
+const packageLabel = (slug: string | null) =>
+  VIDEO_PACKAGES.find((p) => p.slug === (slug as VideoPackageSlug))?.label;
+
+type QuoteFormProps = {
+  // "video" adds trade, city, website, package and shoot window, and hides the service chips.
+  variant?: 'default' | 'video';
+  submitLabel?: string;
+  successMessage?: string;
+};
+
+export default function QuoteForm({
+  variant = 'default',
+  submitLabel = 'Get My Quote',
+  successMessage = "Thanks, we'll be in touch.",
+}: QuoteFormProps = {}) {
+  const isVideo = variant === 'video';
   const [fields, setFields] = useState<Fields>(EMPTY);
+  const [video, setVideo] = useState<VideoFields>(EMPTY_VIDEO);
   const [services, setServices] = useState<QuoteServiceSlug[]>([]);
   const [honeypot, setHoneypot] = useState('');
-  const [errors, setErrors] = useState<Partial<Record<RequiredField, string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<ErrorKey, string>>>({});
   const [status, setStatus] = useState<Status>('idle');
   const sending = useRef(false);
+
+  // Video form: pre-select a package from ?package=<slug> on load, or from a package card click.
+  useEffect(() => {
+    if (!isVideo) return;
+    const preselect = (slug: string | null) => {
+      const label = packageLabel(slug);
+      if (label) {
+        setVideo((prev) => ({ ...prev, package: label }));
+        setErrors((prev) => ({ ...prev, package: undefined }));
+      }
+    };
+
+    preselect(new URLSearchParams(window.location.search).get('package'));
+
+    const onPreselect = (e: Event) => preselect((e as CustomEvent<string>).detail);
+    window.addEventListener(PACKAGE_PRESELECT_EVENT, onPreselect);
+    return () => window.removeEventListener(PACKAGE_PRESELECT_EVENT, onPreselect);
+  }, [isVideo]);
 
   // Pre-select a chip from ?service=<slug> on load, or from a service card click.
   useEffect(() => {
@@ -64,6 +127,15 @@ export default function QuoteForm() {
     if (key !== 'comment' && errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
+  const updateVideo = (key: keyof VideoFields) => (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+  ) => {
+    setVideo((prev) => ({ ...prev, [key]: e.target.value }));
+    if ((key === 'trade' || key === 'city' || key === 'package') && errors[key]) {
+      setErrors((prev) => ({ ...prev, [key]: undefined }));
+    }
+  };
+
   const toggleService = (slug: QuoteServiceSlug) => {
     setServices((prev) => (prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug]));
   };
@@ -78,7 +150,7 @@ export default function QuoteForm() {
       return;
     }
 
-    const found = validate(fields);
+    const found = { ...validate(fields), ...(isVideo ? validateVideo(video) : {}) };
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -103,6 +175,7 @@ export default function QuoteForm() {
         body: JSON.stringify({
           ...fields,
           services: serviceLabels,
+          ...(isVideo ? { form: 'video', ...video } : {}),
           page: window.location.pathname,
           lym_hp_field: honeypot,
           elapsed_ms: elapsedMs,
@@ -115,7 +188,9 @@ export default function QuoteForm() {
       }
 
       // TRACKING: GA4 generate_lead + Meta Lead (success only; no-op without consent). No personal data.
-      trackLead(serviceLabels);
+      // On /video the package name goes along as content_name.
+      if (isVideo) trackLead(serviceLabels, video.package);
+      else trackLead(serviceLabels);
 
       setStatus('success');
     } catch (error) {
@@ -129,7 +204,7 @@ export default function QuoteForm() {
   if (status === 'success') {
     return (
       <div className="notice" role="status">
-        <p>Thanks, we&apos;ll be in touch.</p>
+        <p>{successMessage}</p>
       </div>
     );
   }
@@ -142,13 +217,23 @@ export default function QuoteForm() {
     'aria-describedby': errors[key] ? `quote-${key}-error` : undefined,
   });
 
-  const field = (key: RequiredField, label: string, input: React.ReactNode) => (
+  const videoAria = (key: keyof VideoFields) => {
+    const err = key === 'trade' || key === 'city' || key === 'package' ? errors[key] : undefined;
+    return {
+      id: `quote-${key}`,
+      name: key,
+      'aria-invalid': Boolean(err),
+      'aria-describedby': err ? `quote-${key}-error` : undefined,
+    };
+  };
+
+  const field = (key: ErrorKey | 'website' | 'shoot_window', label: string, input: React.ReactNode, required = true) => (
     <div className="field">
       <label htmlFor={`quote-${key}`}>
-        {label} <span className="req">*</span>
+        {label} {required ? <span className="req">*</span> : null}
       </label>
       {input}
-      {errors[key] ? (
+      {key !== 'website' && key !== 'shoot_window' && errors[key] ? (
         <p id={`quote-${key}-error`} className="err">
           {errors[key]}
         </p>
@@ -173,6 +258,34 @@ export default function QuoteForm() {
         ))}
       </div>
 
+      {isVideo ? (
+        <div className="grid2" style={{ marginTop: '1.1rem' }}>
+          {field('trade', 'Trade', (
+            <select value={video.trade} onChange={updateVideo('trade')} {...videoAria('trade')}>
+              <option value="" disabled>Choose your trade</option>
+              {VIDEO_TRADES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          ))}
+          {field('city', 'City', (
+            <input type="text" autoComplete="address-level2" maxLength={200} value={video.city} onChange={updateVideo('city')} {...videoAria('city')} />
+          ))}
+          {field('website', 'Website or Instagram', (
+            <input type="text" autoComplete="url" maxLength={200} value={video.website} onChange={updateVideo('website')} {...videoAria('website')} />
+          ), false)}
+          {field('package', 'Package', (
+            <select value={video.package} onChange={updateVideo('package')} {...videoAria('package')}>
+              <option value="" disabled>Choose a package</option>
+              {VIDEO_PACKAGES.map((p) => <option key={p.slug} value={p.label}>{p.label}</option>)}
+            </select>
+          ))}
+          {field('shoot_window', 'Best shoot window', (
+            <select value={video.shoot_window} onChange={updateVideo('shoot_window')} {...videoAria('shoot_window')}>
+              <option value="">No preference</option>
+              {VIDEO_SHOOT_WINDOWS.map((w) => <option key={w} value={w}>{w}</option>)}
+            </select>
+          ), false)}
+        </div>
+      ) : (
       <fieldset className="fieldset">
         <legend>What do you need help with?</legend>
         <div className="chips">
@@ -192,6 +305,7 @@ export default function QuoteForm() {
           })}
         </div>
       </fieldset>
+      )}
 
       <div className="field" style={{ marginTop: '1.4rem' }}>
         <label htmlFor="quote-comment">
@@ -237,7 +351,7 @@ export default function QuoteForm() {
         disabled={status === 'sending'}
         className="btn btn--primary"
       >
-        {status === 'sending' ? 'Sending...' : 'Get My Quote'}
+        {status === 'sending' ? 'Sending...' : submitLabel}
       </button>
       <p className="consent">
         By submitting, you agree we can contact you about your request. See our{' '}

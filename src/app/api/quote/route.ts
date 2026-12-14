@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { QUOTE_SERVICE_LABELS } from '@/data/quoteServices';
+import { VIDEO_PACKAGE_LABELS, VIDEO_SHOOT_WINDOW_LABELS, VIDEO_TRADE_LABELS } from '@/data/videoQuote';
 
 const MAX_FIELD = 200;
 const MAX_COMMENT = 2000;
@@ -15,6 +16,13 @@ type QuoteBody = {
   page?: unknown;
   lym_hp_field?: unknown;
   elapsed_ms?: unknown;
+  // Sent only by the /video form (form: "video").
+  form?: unknown;
+  trade?: unknown;
+  city?: unknown;
+  website?: unknown;
+  package?: unknown;
+  shoot_window?: unknown;
 };
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -56,6 +64,21 @@ export async function POST(request: NextRequest) {
   if ([name, company, phone, email].some((v) => v.length > MAX_FIELD)) errors.push('length');
   if (comment.length > MAX_COMMENT) errors.push('comment');
 
+  // /video form: trade, city and package are required; shoot window and website are optional.
+  const isVideo = str(body.form) === 'video';
+  const trade = str(body.trade);
+  const city = str(body.city);
+  const website = str(body.website);
+  const pkg = str(body.package);
+  const shootWindow = str(body.shoot_window);
+  if (isVideo) {
+    if (!VIDEO_TRADE_LABELS.includes(trade)) errors.push('trade');
+    if (!city) errors.push('city');
+    if (!VIDEO_PACKAGE_LABELS.includes(pkg)) errors.push('package');
+    if (shootWindow && !VIDEO_SHOOT_WINDOW_LABELS.includes(shootWindow)) errors.push('shoot_window');
+    if ([city, website].some((v) => v.length > MAX_FIELD)) errors.push('length');
+  }
+
   if (errors.length > 0) {
     return NextResponse.json({ ok: false, error: 'Invalid fields.', fields: errors }, { status: 400 });
   }
@@ -80,6 +103,7 @@ export async function POST(request: NextRequest) {
         services: [...new Set(services)].join(', '),
         comment,
         page,
+        ...(isVideo ? { trade, city, website, package: pkg, shoot_window: shootWindow } : {}),
       }),
       signal: AbortSignal.timeout(10000),
     });
