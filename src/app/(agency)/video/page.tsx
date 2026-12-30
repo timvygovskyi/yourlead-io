@@ -4,9 +4,9 @@ import QuoteForm from '../_components/QuoteForm';
 import PackageQuoteLink from '../_components/PackageQuoteLink';
 import type { VideoPackageSlug } from '@/data/videoQuote';
 
-const title = 'Video for Halton Trades | Lead Your Marketing';
+const title = 'Video for Halton & Mississauga Trades | Lead Your Marketing';
 const description =
-  'Job-site video, reels and Meta lead ads for roofers, landscapers, HVAC and renovation crews in Milton, Oakville and Burlington.';
+  'Job-site video, reels and Meta lead ads for roofers, landscapers, HVAC and renovation crews in Milton, Oakville, Burlington, Georgetown and Mississauga.';
 
 export const metadata: Metadata = {
   title,
