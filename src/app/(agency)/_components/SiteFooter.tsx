@@ -22,6 +22,8 @@ export default function SiteFooter() {
         </div>
         <div>
           <p>
+            <Link href="/blog">Blog</Link>
+            {' · '}
             <Link href="/privacy">Privacy</Link>
             {' · '}
             <Link href="/terms">Terms</Link>
