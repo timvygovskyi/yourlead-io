@@ -1,8 +1,13 @@
+import type { Metadata } from 'next';
 import Image from 'next/image';
 import QuoteForm from './_components/QuoteForm';
 import ServiceQuoteLink from './_components/ServiceQuoteLink';
 import HomeMotion from './_components/HomeMotion';
 import type { QuoteServiceSlug } from '@/data/quoteServices';
+
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+};
 
 const WHY_US = [
   {

@@ -4,6 +4,7 @@ import SiteHeader from "./_components/SiteHeader";
 import SiteFooter from "./_components/SiteFooter";
 import ConsentBanner from "./_components/ConsentBanner";
 import TrackingScripts from "./_components/TrackingScripts";
+import BusinessSchema from "./_components/BusinessSchema";
 import "./agency.css";
 
 // Self-hosted at build time by next/font: no request to Google Fonts from the browser.
@@ -59,6 +60,7 @@ export default function AgencyLayout({
       <SiteFooter />
       <ConsentBanner />
       <TrackingScripts />
+      <BusinessSchema />
     </div>
   );
 }
