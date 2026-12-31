@@ -1,3 +1,10 @@
+import type { Metadata } from 'next';
+
+// Post-checkout page: keep it out of search results.
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
+
 export default function SuccessPage() {
   return (
     <div className="min-h-screen bg-[#0E0E18] text-white font-sans flex items-center justify-center px-6 py-20">

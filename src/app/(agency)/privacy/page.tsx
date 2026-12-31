@@ -4,7 +4,9 @@ import LegalPage, { ContactBlock } from '../_components/LegalPage';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy — Lead Your Marketing',
-  description: 'How Lead Your Marketing collects, uses and protects your personal information.',
+  description:
+    'How Lead Your Marketing collects, uses and protects your personal information when you request a quote, contact us or use our site, and the choices you have.',
+  alternates: { canonical: '/privacy' },
 };
 
 export default function PrivacyPage() {
