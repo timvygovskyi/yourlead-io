@@ -4,7 +4,9 @@ import LegalPage, { ContactBlock } from '../_components/LegalPage';
 
 export const metadata: Metadata = {
   title: 'Terms of Service — Lead Your Marketing',
-  description: 'Terms for using the Lead Your Marketing website and lead tool.',
+  description:
+    'The terms for using the Lead Your Marketing website and the yourlead.io lead tool: what to expect, who owns the content, liability limits and Ontario law.',
+  alternates: { canonical: '/terms' },
 };
 
 export default function TermsPage() {

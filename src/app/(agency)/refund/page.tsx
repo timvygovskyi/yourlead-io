@@ -4,7 +4,9 @@ import LegalPage, { ContactBlock } from '../_components/LegalPage';
 
 export const metadata: Metadata = {
   title: 'Refund Policy — Lead Your Marketing',
-  description: 'Free trial, cancellation and refund terms for the Lead Your Marketing lead tool.',
+  description:
+    'Free trial, cancellation and refund terms for the yourlead.io lead tool by Lead Your Marketing: how to cancel, billing errors and agency services.',
+  alternates: { canonical: '/refund' },
 };
 
 export default function RefundPage() {
